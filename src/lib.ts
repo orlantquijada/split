@@ -1,6 +1,7 @@
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { type SessionOptions, getIronSession } from "iron-session";
 import { cookies } from "next/headers";
-import * as v from "valibot";
+import { z } from "zod";
 
 export interface SessionData {
 	isLoggedIn: boolean;
@@ -18,11 +19,11 @@ export const sessionOptions: SessionOptions = {
 	},
 };
 
-export const loginSchema = v.object({
-	password: v.string(),
+export const loginSchema = z.object({
+	password: z.string(),
 });
 
-export type LoginData = v.InferOutput<typeof loginSchema>;
+export type LoginData = z.infer<typeof loginSchema>;
 
 export async function getSession() {
 	const session = await getIronSession<SessionData>(
@@ -36,3 +37,7 @@ export async function getSession() {
 
 	return session;
 }
+
+export const google = createGoogleGenerativeAI({
+	apiKey: process.env.GEMINI_API_KEY,
+});

@@ -44,7 +44,12 @@ export function Login() {
 								<Label htmlFor="password" className="text-right">
 									Password
 								</Label>
-								<Input id="password" name="password" className="col-span-3" />
+								<Input
+									type="password"
+									id="password"
+									name="password"
+									className="col-span-3"
+								/>
 							</div>
 							{!message.success && (
 								<small className="text-[0.8rem] font-medium text-destructive col-span-3 col-start-2">
