@@ -1,36 +1,62 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# split
 
-## Getting Started
+Split a receipt with friends. Upload a photo of the receipt. Gemini reads the items and prices. Assign each item to the people who shared it, and split shows what everyone owes.
 
-First, run the development server:
+Built with Next.js 16, the AI SDK with Google Gemini (`gemini-3.5-flash-lite`), Drizzle on Turso (libSQL), and UploadThing for image uploads.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Environment variables
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Name | What it's for |
+| --- | --- |
+| `PASSWORD` | The password that unlocks the app. |
+| `SECRET` | Encrypts the session cookie. Must be at least 32 characters. |
+| `GEMINI_API_KEY` | Reads receipts with Gemini. |
+| `UPLOADTHING_TOKEN` | Uploads receipt images. |
+| `DATABASE_URL` | The libSQL database URL. Use `file:local.db` in development. |
+| `TURSO_AUTH_TOKEN` | Turso auth token. Used outside development only. |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Run locally
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Install dependencies:
 
-## Learn More
+   ```bash
+   bun install
+   ```
 
-To learn more about Next.js, take a look at the following resources:
+2. Pull the env vars from Vercel. The repo must be linked to the Vercel project first (`vercel link`).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+   ```bash
+   vercel env pull .env.local
+   ```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+3. In `.env.local`, set `DATABASE_URL="file:local.db"`. This keeps your test data out of production. In development, the app connects without `TURSO_AUTH_TOKEN`, so it can't reach the remote database anyway.
 
-## Deploy on Vercel
+4. Create the local database:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+   ```bash
+   DATABASE_URL=file:local.db bun run db:migrate
+   ```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+   `drizzle.config.ts` reads `.env`, not `.env.local`, so pass `DATABASE_URL` inline.
+
+5. Start the dev server and open http://localhost:3000:
+
+   ```bash
+   bun dev
+   ```
+
+## Scripts
+
+- `bun dev`: start the dev server.
+- `bun run build`: build for production.
+- `bun run db:generate`: generate a migration after you change `src/db/schema.ts`.
+- `bun run db:migrate`: apply migrations.
+- `bun run db:studio`: browse the database in Drizzle Studio.
+
+## Change the Gemini model
+
+The model ID lives in `getReceiptData` in `src/actions.ts`. See Google's [model list](https://ai.google.dev/gemini-api/docs/models) for current IDs. Pick a Stable model: experimental and preview models get shut down without much notice.
+
+## Deploy
+
+The app deploys to Vercel. Pushes to `main` go to production.
