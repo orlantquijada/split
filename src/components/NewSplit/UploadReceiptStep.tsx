@@ -1,10 +1,16 @@
 "use client";
 
-import { BadgeDollarSign } from "lucide-react";
+import {
+	BadgeDollarSign,
+	CircleAlert,
+	LoaderCircle,
+	RotateCw,
+} from "lucide-react";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import type { ClientUploadedFileData } from "uploadthing/types";
 import { getReceiptData } from "~/actions";
+import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 import type { AssignItemsStepData } from "~/split";
 import { UploadDropzone } from "~/uploadthing";
@@ -18,26 +24,35 @@ export default function UploadReceiptStep({ setNextStep }: Props) {
 		ClientUploadedFileData<{}>[]
 	>([]);
 	const [files, setFiles] = useState<string[]>([]);
-	const [status, setStatus] = useState<
-		"pending" | "fetching" | "success" | "error"
-	>("pending");
+	const [status, setStatus] = useState<"idle" | "extracting" | "error">(
+		"idle",
+	);
+
+	async function extractItems() {
+		setStatus("extracting");
+		try {
+			const items = await getReceiptData(files);
+			if (!items.length) throw new Error("No items found");
+			setNextStep({
+				step: 2,
+				data: {
+					items,
+					imageUrls: uploadedFiles.map(({ ufsUrl }) => ufsUrl),
+				},
+			});
+		} catch {
+			setStatus("error");
+		}
+	}
+
+	function reset() {
+		setUploadedFiles([]);
+		setFiles([]);
+		setStatus("idle");
+	}
 
 	useEffect(() => {
-		if (uploadedFiles.length && files.length) {
-			setStatus("fetching");
-			getReceiptData(files)
-				.then((data) => {
-					setNextStep({
-						step: 2,
-						data: {
-							items: data,
-							imageUrls: uploadedFiles.map(({ ufsUrl }) => ufsUrl),
-						},
-					});
-				})
-				.then(() => setStatus("success"))
-				.catch(() => setStatus("error"));
-		}
+		if (uploadedFiles.length && files.length) extractItems();
 	}, [uploadedFiles, files]);
 
 	return (
@@ -53,7 +68,21 @@ export default function UploadReceiptStep({ setNextStep }: Props) {
 				<div className="flex flex-col gap-2">
 					<p className="text-sm font-medium">Upload receipt</p>
 					{uploadedFiles.length ? (
-						<div className="w-full aspect-video border-2 border-dashed flex flex-wrap gap-4 p-4 rounded-md">
+						<div className="relative w-full aspect-video border-2 border-dashed flex flex-wrap gap-4 p-4 rounded-md overflow-hidden">
+							{status === "extracting" ? (
+								<div
+									role="status"
+									className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-background/75 backdrop-blur-[2px] animate-in fade-in"
+								>
+									<LoaderCircle className="size-6 animate-spin text-primary" />
+									<div className="text-center">
+										<p className="text-sm font-medium">Reading your receipt…</p>
+										<p className="text-xs text-muted-foreground">
+											This usually takes a few seconds
+										</p>
+									</div>
+								</div>
+							) : null}
 							{uploadedFiles.map((file) => (
 								<div
 									className="h-full relative aspect-[9/16] rounded-md border"
@@ -61,7 +90,7 @@ export default function UploadReceiptStep({ setNextStep }: Props) {
 								>
 									<Image
 										src={file.ufsUrl}
-										alt="hello"
+										alt="Uploaded receipt"
 										fill
 										sizes="(max-width: 768px) 10vw"
 										style={{
@@ -119,10 +148,30 @@ export default function UploadReceiptStep({ setNextStep }: Props) {
 				</div>
 			</div>
 
-			{status === "fetching" ? (
-				<p className="text-muted-foreground text-sm">
-					Extracting items from receipt...
-				</p>
+			{status === "error" ? (
+				<div
+					role="alert"
+					className="flex gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-4 animate-in fade-in"
+				>
+					<CircleAlert className="size-5 shrink-0 text-destructive" />
+					<div className="flex flex-col gap-3">
+						<div>
+							<p className="text-sm font-medium">Something went wrong</p>
+							<p className="text-sm text-muted-foreground">
+								We couldn't read the items on this receipt.
+							</p>
+						</div>
+						<div className="flex gap-2">
+							<Button size="sm" onClick={extractItems}>
+								<RotateCw />
+								Try again
+							</Button>
+							<Button size="sm" variant="ghost" onClick={reset}>
+								Use another photo
+							</Button>
+						</div>
+					</div>
+				</div>
 			) : null}
 		</div>
 	);

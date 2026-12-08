@@ -1,8 +1,7 @@
 "use server";
 
-import { generateObject } from "ai";
+import { Output, generateText } from "ai";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { createSplit } from "./api";
 import { attempt } from "./attempt";
 import type { CreateSplitData } from "./db/schema";
@@ -49,9 +48,9 @@ export async function login(data: LoginData) {
 }
 
 export async function getReceiptData(files: string[]) {
-	const res = await generateObject({
-		model: google("gemini-2.0-flash-exp", { structuredOutputs: true }),
-		schema: z.array(receiptItemSchema),
+	const { output } = await generateText({
+		model: google("gemini-3.5-flash-lite"),
+		output: Output.array({ element: receiptItemSchema }),
 		messages: [
 			{
 				role: "user",
@@ -82,8 +81,9 @@ export async function getReceiptData(files: string[]) {
 					...files.map(
 						(file) =>
 							({
-								type: "image",
-								image: file,
+								type: "file",
+								mediaType: "image",
+								data: file,
 							}) as const,
 					),
 				],
@@ -91,7 +91,7 @@ export async function getReceiptData(files: string[]) {
 		],
 	});
 
-	return res.object;
+	return output;
 }
 
 export async function createSplitAction(values: CreateSplitData) {
